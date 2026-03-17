@@ -1,0 +1,1407 @@
+<!DOCTYPE html>
+<html lang="es">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Visualizador de Combinatoria</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap');
+
+        /* ─── Reset & Variables ─────────────────────────────────────────── */
+        *,
+        *::before,
+        *::after {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        :root {
+            --bg: #0a0c10;
+            --surface: #12151c;
+            --surface2: #181c27;
+            --surface3: #1e2333;
+            --border: #252d42;
+            --border2: #2e3854;
+            --accent: #7c6ef5;
+            --accent-blue: #00F0FF;
+            --text: #dde1f0;
+            --text-dim: #6a72a0;
+            --text-faint: #3d4468;
+            --green: #3dffa0;
+            --red: #f55e5e;
+            --teal: #4fc4cf;
+            --pruned: #445070;
+            --radius: 10px;
+            --gap: 14px;
+        }
+
+        /* ─── Base ──────────────────────────────────────────────────────── */
+        body {
+            background: var(--bg);
+            color: var(--text);
+            font-family: 'Inter', sans-serif;
+            font-size: 13px;
+            line-height: 1.5;
+            height: 100vh;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+        }
+
+        /* ─── Header ────────────────────────────────────────────────────── */
+        header {
+            flex: 0 0 auto;
+            background: var(--surface);
+            border-bottom: 1px solid var(--border);
+            padding: 11px 24px;
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+
+        .logo {
+            width: 30px;
+            height: 30px;
+            border-radius: 8px;
+            flex-shrink: 0;
+            background: linear-gradient(135deg, var(--accent), var(--teal));
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 15px;
+            font-weight: 700;
+            color: #fff;
+        }
+
+        .header-text h1 {
+            font-size: .95rem;
+            font-weight: 600;
+        }
+
+        .header-text p {
+            font-size: .72rem;
+            color: var(--text-dim);
+        }
+
+        .zen-btn {
+            background: var(--surface2);
+            border: 1px solid var(--border);
+            color: var(--text);
+            padding: 4px 8px;
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: .65rem;
+            font-weight: 500;
+            display: flex;
+            align-items: center;
+            gap: 4px;
+            transition: all 0.2s;
+            text-transform: none;
+            letter-spacing: normal;
+        }
+
+        .zen-btn:hover {
+            background: var(--surface3);
+            border-color: var(--accent);
+            color: var(--accent);
+        }
+
+        /* ─── App Layout ────────────────────────────────────────────────── */
+        .app {
+            flex: 1;
+            display: flex;
+            overflow: hidden;
+            min-height: 0;
+        }
+
+        /* ─── Sidebar ───────────────────────────────────────────────────── */
+        .sidebar {
+            width: 320px;
+            flex-shrink: 0;
+            background: var(--surface);
+            border-right: 1px solid var(--border);
+            display: flex;
+            flex-direction: column;
+            gap: 24px;
+            padding: 20px;
+            overflow-y: auto;
+            min-height: 0;
+            transition: margin-left 0.3s ease;
+        }
+
+        .app.zen-mode .sidebar {
+            margin-left: -320px;
+        }
+
+        /* ─── Floating Zen Button (Show Sidebar) ────────────────────────── */
+        .zen-float-btn {
+            position: fixed;
+            left: 0;
+            top: 50%;
+            transform: translateY(-50%) translateX(-100%);
+            background: var(--surface2);
+            border: 1px solid var(--border);
+            border-left: none;
+            color: var(--text-dim);
+            padding: 16px 8px;
+            border-radius: 0 8px 8px 0;
+            cursor: pointer;
+            z-index: 100;
+            opacity: 0;
+            transition: all 0.3s ease;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            box-shadow: 2px 0 8px rgba(0, 0, 0, 0.2);
+        }
+
+        .zen-float-btn:hover {
+            color: var(--accent);
+            background: var(--surface3);
+        }
+
+        .app.zen-mode .zen-float-btn {
+            transform: translateY(-50%) translateX(0);
+            opacity: 0.6;
+        }
+
+        .app.zen-mode .zen-float-btn:hover {
+            opacity: 1;
+        }
+
+        .panel {
+            background: var(--surface2);
+            border: 1px solid var(--border);
+            border-radius: var(--radius);
+            overflow: hidden;
+            height: auto;
+        }
+
+        .panel-header {
+            padding: 8px 12px;
+            border-bottom: 1px solid var(--border);
+            font-size: .67rem;
+            font-weight: 600;
+            letter-spacing: .12em;
+            text-transform: uppercase;
+            color: var(--text-dim);
+            background: var(--surface3);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .panel-body {
+            padding: 12px;
+        }
+
+        /* ─── Sliders ───────────────────────────────────────────────────── */
+        .param-group {
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+        }
+
+        .param-row {
+            display: flex;
+            flex-direction: column;
+            gap: 3px;
+        }
+
+        .param-label {
+            display: flex;
+            justify-content: space-between;
+            align-items: baseline;
+        }
+
+        .param-name {
+            font-size: .82rem;
+            font-weight: 500;
+        }
+
+        .param-desc {
+            font-size: .70rem;
+            color: var(--text-dim);
+        }
+
+        .param-val {
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 1rem;
+            font-weight: 600;
+            color: var(--accent);
+        }
+
+        input[type=range] {
+            appearance: none;
+            -webkit-appearance: none;
+            width: 100%;
+            height: 5px;
+            border-radius: 3px;
+            background: var(--border2);
+            outline: none;
+            cursor: pointer;
+            margin: 4px 0;
+        }
+
+        input[type=range]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            width: 16px;
+            height: 16px;
+            border-radius: 50%;
+            background: var(--accent);
+            cursor: pointer;
+            box-shadow: 0 0 0 3px rgba(124, 110, 245, .25);
+            transition: box-shadow .15s;
+        }
+
+        input[type=range]:hover::-webkit-slider-thumb {
+            box-shadow: 0 0 0 5px rgba(124, 110, 245, .3);
+        }
+
+        /* ─── Formula Panel ─────────────────────────────────────────────── */
+        .formula-body {
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+        }
+
+        .formula-container {
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-radius: 6px;
+            padding: 12px 10px;
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 0.85rem;
+            color: var(--text);
+            gap: 8px;
+            margin-bottom: 8px;
+        }
+
+        .formula-left {
+            color: var(--text-dim);
+        }
+
+        .formula-fraction {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            line-height: 1.2;
+        }
+
+        .formula-fraction .num {
+            padding: 0 4px 4px;
+            border-bottom: 1.5px solid var(--text-dim);
+            color: var(--text);
+        }
+
+        .formula-fraction .den {
+            padding: 4px 4px 0;
+            color: var(--text);
+        }
+
+        .formula-right {
+            color: var(--green);
+            font-weight: 600;
+            font-size: 1.1rem;
+        }
+
+        .formula-rows {
+            display: flex;
+            flex-direction: column;
+            gap: 5px;
+            margin-top: 2px;
+        }
+
+        .frow {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 4px 0;
+            border-bottom: 1px solid var(--border);
+        }
+
+        .frow:last-child {
+            border-bottom: none;
+        }
+
+        .frow-label {
+            font-size: .75rem;
+            color: var(--text-dim);
+        }
+
+        .frow-val {
+            font-family: 'JetBrains Mono', monospace;
+            font-weight: 600;
+            font-size: .9rem;
+        }
+
+        .frow-val.c1 {
+            color: var(--teal);
+        }
+
+        .frow-val.c2 {
+            color: var(--accent);
+        }
+
+        .frow-val.c3 {
+            color: var(--green);
+            font-size: 1.1rem;
+        }
+
+        /* ─── Mode Selector ─────────────────────────────────────────────── */
+        .mode-grid {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 6px;
+        }
+
+        .mode-btn {
+            background: var(--surface3);
+            border: 1px solid var(--border);
+            color: var(--text-dim);
+            padding: 9px 4px;
+            border-radius: 7px;
+            cursor: pointer;
+            font-size: .72rem;
+            font-family: 'Inter', sans-serif;
+            font-weight: 500;
+            text-align: center;
+            transition: all .18s;
+            line-height: 1.4;
+        }
+
+        .mode-btn:hover:not(.disabled) {
+            border-color: var(--accent);
+            color: var(--text);
+        }
+
+        .mode-btn.active {
+            background: rgba(124, 110, 245, .15);
+            border-color: var(--accent);
+            color: var(--accent);
+        }
+
+        .mode-btn.disabled {
+            opacity: .3;
+            cursor: not-allowed;
+            pointer-events: none;
+        }
+
+        .mode-tag {
+            font-size: .65rem;
+            opacity: .7;
+            display: block;
+            margin-top: 1px;
+        }
+
+        /* ─── Cube Panel ────────────────────────────────────────────────── */
+        #cubePanel {
+            display: none;
+        }
+
+        .filter-grid {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 5px;
+        }
+
+        .filter-btn {
+            background: var(--surface);
+            border: 1px solid var(--border);
+            color: var(--text-dim);
+            padding: 7px 3px;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: .68rem;
+            font-family: 'Inter', sans-serif;
+            font-weight: 500;
+            text-align: center;
+            transition: all .18s;
+            line-height: 1.4;
+        }
+
+        .filter-btn:hover {
+            border-color: var(--accent);
+            color: var(--text);
+        }
+
+        .filter-btn.active {
+            background: rgba(61, 255, 160, .1);
+            border-color: var(--green);
+            color: var(--green);
+        }
+
+        .explode-row {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            padding: 8px 0 4px;
+        }
+
+        .explode-row label {
+            font-size: .72rem;
+            color: var(--text-dim);
+            flex-shrink: 0;
+        }
+
+        .explode-row input {
+            flex: 1;
+        }
+
+        .cube-hint {
+            font-size: .68rem;
+            color: var(--text-faint);
+            padding-top: 4px;
+            border-top: 1px solid var(--border);
+            margin-top: 4px;
+        }
+
+        /* ─── Legend ────────────────────────────────────────────────────── */
+        .legend {
+            display: flex;
+            flex-direction: column;
+            gap: 7px;
+        }
+
+        .legend-item {
+            display: flex;
+            align-items: flex-start;
+            gap: 8px;
+            font-size: .75rem;
+            color: var(--text-dim);
+        }
+
+        .legend-dot {
+            width: 11px;
+            height: 11px;
+            border-radius: 3px;
+            flex-shrink: 0;
+            margin-top: 2px;
+        }
+
+        .legend-note {
+            font-size: .7rem;
+            color: var(--text-faint);
+            margin-top: 2px;
+            line-height: 1.4;
+        }
+
+        /* ─── Canvas Area ───────────────────────────────────────────────── */
+        .canvas-area {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            min-height: 0;
+            overflow: hidden;
+            position: relative;
+        }
+
+        .view-bar {
+            flex: 0 0 auto;
+            background: var(--surface);
+            border-bottom: 1px solid var(--border);
+            padding: 10px 20px;
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+
+        .view-bar h2 {
+            font-size: .9rem;
+            font-weight: 600;
+            white-space: nowrap;
+        }
+
+        .view-sub {
+            font-size: .72rem;
+            color: var(--text-dim);
+            min-width: 0;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+
+        .badge {
+            margin-left: auto;
+            flex-shrink: 0;
+            background: rgba(61, 255, 160, .1);
+            border: 1px solid rgba(61, 255, 160, .35);
+            color: var(--green);
+            border-radius: 20px;
+            padding: 2px 10px;
+            font-size: .72rem;
+            font-weight: 600;
+            font-family: 'JetBrains Mono', monospace;
+        }
+
+        /* 2D Canvas */
+        #mainCanvas {
+            flex: 1;
+            display: block;
+            min-height: 0;
+        }
+
+        /* Three.js container */
+        #threeContainer {
+            flex: 1;
+            display: none;
+            position: relative;
+            overflow: hidden;
+            cursor: grab;
+            min-height: 0;
+        }
+
+        #threeContainer:active {
+            cursor: grabbing;
+        }
+
+        #threeContainer canvas {
+            display: block !important;
+        }
+
+        .tooltip {
+            position: absolute;
+            pointer-events: none;
+            z-index: 20;
+            background: rgba(18, 21, 28, .95);
+            border: 1px solid var(--border2);
+            border-radius: 8px;
+            padding: 8px 12px;
+            font-size: .75rem;
+            font-family: 'JetBrains Mono', monospace;
+            color: var(--text);
+            opacity: 0;
+            transition: opacity .12s;
+            max-width: 260px;
+            line-height: 1.6;
+            white-space: pre-wrap;
+        }
+
+        .tooltip.vis {
+            opacity: 1;
+        }
+
+        /* Scrollbar */
+        ::-webkit-scrollbar {
+            width: 4px;
+        }
+
+        ::-webkit-scrollbar-track {
+            background: transparent;
+        }
+
+        ::-webkit-scrollbar-thumb {
+            background: var(--border2);
+            border-radius: 2px;
+        }
+    </style>
+</head>
+
+<body>
+
+    <div class="app">
+
+        <!-- ─ Sidebar ─────────────────────────────────────────────────── -->
+        <aside class="sidebar">
+
+            <!-- Parámetros -->
+            <div class="panel">
+                <div class="panel-header">
+                    <span>Parámetros</span>
+                    <button class="zen-btn" id="zenToggle" title="Modo Zen (Ocultar Panel)"
+                        onclick="toggleZen()">Ocultar Sidebar <span>◧</span></button>
+                </div>
+                <div class="panel-body">
+                    <div class="param-group">
+                        <div class="param-row">
+                            <div class="param-label">
+                                <span class="param-name">n <span class="param-desc">(elementos totales)</span></span>
+                                <span class="param-val" id="nVal">5</span>
+                            </div>
+                            <input type="range" id="nSlider" min="1" max="8" value="5">
+                        </div>
+                        <div class="param-row">
+                            <div class="param-label">
+                                <span class="param-name">r <span class="param-desc">(elementos elegidos)</span></span>
+                                <span class="param-val" id="rVal">2</span>
+                            </div>
+                            <input type="range" id="rSlider" min="1" max="5" value="2">
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Fórmula -->
+            <div class="panel">
+                <div class="panel-header">Fórmula</div>
+                <div class="panel-body formula-body">
+                    <div class="formula-container">
+                        <div class="formula-left"><span id="f_C">C(n,r)</span> =</div>
+                        <div class="formula-fraction">
+                            <div class="num"><span id="f_num">n!</span></div>
+                            <div class="den"><span id="f_den">r!(n-r)!</span></div>
+                        </div>
+                        <div class="formula-right">= <span id="f_val">0</span></div>
+                    </div>
+                    <div class="formula-rows">
+                        <div class="frow">
+                            <span class="frow-label">Espacio muestral P(n,r)</span>
+                            <span class="frow-val c1" id="permVal">—</span>
+                        </div>
+                        <div class="frow">
+                            <span class="frow-label">÷ r! (reordenam. internos)</span>
+                            <span class="frow-val c2" id="rfactVal">—</span>
+                        </div>
+                        <div class="frow">
+                            <span class="frow-label">= Combinaciones únicas</span>
+                            <span class="frow-val c3" id="combVal">—</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Vista -->
+            <div class="panel">
+                <div class="panel-header">Vista</div>
+                <div class="panel-body">
+                    <div class="mode-grid">
+                        <button class="mode-btn active" id="btnMatrix" onclick="setMode('matrix')">
+                            🔲 Matriz<span class="mode-tag">solo r=2</span>
+                        </button>
+                        <button class="mode-btn" id="btnTree" onclick="setMode('tree')">
+                            🌳 Árbol<span class="mode-tag">Decisiones</span>
+                        </button>
+                        <button class="mode-btn" id="btnCube" onclick="setMode('cube')">
+                            🧊 Cubo<span class="mode-tag">solo r=3</span>
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Controles 3D (cubo) -->
+            <div class="panel" id="cubePanel">
+                <div class="panel-header">Controles 3D</div>
+                <div class="panel-body">
+                    <div class="filter-grid">
+                        <button class="filter-btn" id="btnAll" onclick="setCubeFilter('all')">
+                            Todos<br><span style="opacity:.6;font-size:.63rem">n³ celdas</span>
+                        </button>
+                        <button class="filter-btn" id="btnPerm" onclick="setCubeFilter('perm')">
+                            Sin diag.<br><span style="opacity:.6;font-size:.63rem">Config.</span>
+                        </button>
+                        <button class="filter-btn active" id="btnComb" onclick="setCubeFilter('comb')">
+                            i&lt;j&lt;k<br><span style="opacity:.6;font-size:.63rem">Comb.</span>
+                        </button>
+                    </div>
+                    <div class="explode-row">
+                        <label>💥 Explosión</label>
+                        <input type="range" id="explodeSlider" min="0" max="100" value="0">
+                    </div>
+                    <div class="cube-hint">Arrastrar = Rotar · Scroll = Zoom</div>
+                </div>
+            </div>
+
+        </aside>
+
+        <!-- ─ Canvas Area ─────────────────────────────────────────────── -->
+        <main class="canvas-area">
+            <button class="zen-float-btn" id="zenFloatToggle" title="Mostrar Sidebar" onclick="toggleZen()">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                    stroke-linecap="round" stroke-linejoin="round">
+                    <polyline points="9 18 15 12 9 6"></polyline>
+                </svg>
+            </button>
+            <div class="view-bar">
+                <h2 id="viewTitle">Modo Matriz</h2>
+                <span class="badge" id="badge">C(5,2) = 10</span>
+            </div>
+            <canvas id="mainCanvas"></canvas>
+            <div id="threeContainer"></div>
+            <div class="tooltip" id="tooltip"></div>
+        </main>
+
+    </div>
+
+    <script>
+        'use strict';
+
+        // ═══════════════════════════════════════════════════════════════════
+        // CONSTANTS
+        // ═══════════════════════════════════════════════════════════════════
+        const COL = {
+            ACCENT: '#00F0FF',// cyan neon
+            COMB: '#3dffa0',  // neon green
+            PERM: '#5c6784',  // dark grey
+            DIAG: '#d93838',  // dark red
+            PRUNED: '#5c6784',// slate for pruned
+        };
+        const LABELS = ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H'];
+
+        // ═══════════════════════════════════════════════════════════════════
+        // STATE
+        // ═══════════════════════════════════════════════════════════════════
+        let n = 5, r = 2;
+        let mode = 'matrix';
+        let lastMode = 'matrix';        // mode memory for restore
+        let cubeFilter = 'comb';
+        let explodeAmt = 0;
+        let hovCell = null;             // matrix hover [i,j]
+        let hovNode = null;             // tree hover node
+
+        // ═══════════════════════════════════════════════════════════════════
+        // MATH
+        // ═══════════════════════════════════════════════════════════════════
+        const fact = x => { let f = 1; for (let i = 2; i <= x; i++) f *= i; return f; };
+        const P = (n, r) => r > n ? 0 : fact(n) / fact(n - r);
+        const C = (n, r) => r > n ? 0 : fact(n) / (fact(r) * fact(n - r));
+
+        // ═══════════════════════════════════════════════════════════════════
+        // CANVAS 2D
+        // ═══════════════════════════════════════════════════════════════════
+        const cv = document.getElementById('mainCanvas');
+        const ctx = cv.getContext('2d');
+        const tip = document.getElementById('tooltip');
+
+        function sizeCanvas() {
+            const bar = document.querySelector('.view-bar');
+            const area = cv.parentElement;
+            cv.width = area.clientWidth;
+            cv.height = area.clientHeight - bar.offsetHeight;
+        }
+
+        // ─── Hard cleanup between renders ───────────────────────────────
+        function cleanupCanvas() {
+            ctx.clearRect(0, 0, cv.width, cv.height);
+            matCells = [];
+            treeNodes = [];
+            hovCell = null;
+            hovNode = null;
+            hideTooltip();
+        }
+
+        // ═══════════════════════════════════════════════════════════════════
+        // UI CONTROL
+        // ═══════════════════════════════════════════════════════════════════
+        function updateUI() {
+            const nSl = document.getElementById('nSlider');
+            const rSl = document.getElementById('rSlider');
+
+            // Clamp n for cube mode
+            nSl.max = (lastMode === 'cube') ? 6 : 8;
+            if (n > +nSl.max) { n = +nSl.max; nSl.value = n; }
+
+            // Clamp r to n
+            rSl.max = n;
+            if (r > n) { r = n; rSl.value = r; }
+
+            // Auto-restore mode when r is valid again
+            if (lastMode === 'cube' && r === 3 && mode !== 'cube') mode = 'cube';
+            if (lastMode === 'matrix' && r === 2 && mode === 'tree') mode = 'matrix';
+            if (r !== 2 && mode === 'matrix') mode = 'tree';
+            if (r !== 3 && mode === 'cube') mode = 'tree';
+
+            // DOM values
+            document.getElementById('nVal').textContent = n;
+            document.getElementById('rVal').textContent = r;
+
+            const pv = P(n, r), rv = fact(r), cv_ = C(n, r);
+            document.getElementById('permVal').textContent = pv.toLocaleString();
+            document.getElementById('rfactVal').textContent = rv.toLocaleString();
+            document.getElementById('combVal').textContent = cv_.toLocaleString();
+            document.getElementById('badge').textContent = `C(${n},${r}) = ${cv_}`;
+
+            // Formula equation (fraction)
+            document.getElementById('f_C').textContent = `C(${n},${r})`;
+            document.getElementById('f_num').textContent = `${n}!`;
+            document.getElementById('f_den').textContent = `${r}!(${n}-${r})!`;
+            document.getElementById('f_val').textContent = cv_.toLocaleString();
+
+            // Button states
+            document.getElementById('btnMatrix').classList.toggle('disabled', r !== 2);
+            document.getElementById('btnCube').classList.toggle('disabled', r !== 3);
+            syncBtns();
+            updateViewBar();
+            toggleViews();
+            render();
+        }
+
+        function syncBtns() {
+            ['matrix', 'tree', 'cube'].forEach(m => {
+                const id = { matrix: 'btnMatrix', tree: 'btnTree', cube: 'btnCube' }[m];
+                document.getElementById(id).classList.toggle('active', mode === m);
+            });
+        }
+
+        function setMode(m) {
+            if (m === 'matrix' && r !== 2) return;
+            if (m === 'cube' && r !== 3) return;
+            mode = lastMode = m;
+            const nSl = document.getElementById('nSlider');
+            if (mode === 'cube') {
+                nSl.max = 6;
+                if (n > 6) { n = 6; nSl.value = 6; }
+            } else nSl.max = 8;
+            syncBtns(); updateViewBar(); toggleViews(); render();
+        }
+
+        function toggleViews() {
+            const is3D = mode === 'cube';
+            cv.style.display = is3D ? 'none' : 'block';
+            document.getElementById('threeContainer').style.display = is3D ? 'block' : 'none';
+            document.getElementById('cubePanel').style.display = is3D ? 'block' : 'none';
+        }
+
+        function updateViewBar() {
+            const titles = {
+                matrix: 'Modo Matriz',
+                tree: 'Árbol de Decisiones',
+                cube: 'Modo Cubo 3D',
+            };
+            document.getElementById('viewTitle').textContent = titles[mode];
+        }
+
+
+
+        // ═══════════════════════════════════════════════════════════════════
+        // RENDER DISPATCHER
+        // ═══════════════════════════════════════════════════════════════════
+        function render() {
+            sizeCanvas();
+            if (mode === 'cube') { buildCubeScene(); return; }
+            cleanupCanvas();
+            if (mode === 'matrix') drawMatrix();
+            else drawTree();
+        }
+
+        // ═══════════════════════════════════════════════════════════════════
+        // MATRIX DRAW
+        // ═══════════════════════════════════════════════════════════════════
+        let matCells = [];
+
+        function drawMatrix() {
+            const W = cv.width, H = cv.height;
+            const PAD = Math.min(W, H) * 0.07;
+            const gridPx = Math.min(W - PAD * 2, H - PAD * 2);
+            const cell = gridPx / n;
+            const ox = (W - gridPx) / 2;
+            const oy = (H - gridPx) / 2;
+            const fs = Math.max(9, Math.min(15, cell * 0.28));
+
+            // Grid lines
+            ctx.strokeStyle = 'rgba(37,45,66,.8)';
+            ctx.lineWidth = 1;
+            for (let i = 0; i <= n; i++) {
+                ctx.beginPath(); ctx.moveTo(ox + i * cell, oy); ctx.lineTo(ox + i * cell, oy + gridPx); ctx.stroke();
+                ctx.beginPath(); ctx.moveTo(ox, oy + i * cell); ctx.lineTo(ox + gridPx, oy + i * cell); ctx.stroke();
+            }
+
+            for (let i = 0; i < n; i++) {
+                for (let j = 0; j < n; j++) {
+                    const x = ox + j * cell, y = oy + i * cell;
+                    const cx_ = x + cell / 2, cy_ = y + cell / 2;
+                    const hov = hovCell && hovCell[0] === i && hovCell[1] === j;
+                    const label = LABELS[i] + LABELS[j];
+
+                    const isDiag = i === j;
+                    const isUpper = i < j;   // valid combination
+                    const isLower = i > j;   // redundant configuration
+
+                    // Background
+                    let bg, tc;
+                    if (isDiag) {
+                        bg = `rgba(217,56,56,${hov ? .3 : .15})`;
+                        tc = COL.DIAG;
+                    } else if (isUpper) {
+                        bg = `rgba(61,255,160,${hov ? .24 : .13})`;
+                        tc = COL.COMB;
+                    } else {
+                        // Lower: very subdued — dark grey
+                        bg = `rgba(92,103,132,${hov ? .25 : .1})`;
+                        tc = COL.PERM;
+                    }
+
+                    ctx.fillStyle = bg;
+                    rrect(x + .5, y + .5, cell - 1, cell - 1, 3);
+                    ctx.fill();
+
+                    // Hover border
+                    if (hov) {
+                        ctx.strokeStyle = isDiag ? COL.DIAG : isUpper ? COL.COMB : COL.PERM;
+                        ctx.lineWidth = 1.5;
+                        rrect(x + .5, y + .5, cell - 1, cell - 1, 3);
+                        ctx.stroke();
+                        ctx.lineWidth = 1;
+                    }
+
+                    // Label
+                    ctx.font = `600 ${fs}px 'JetBrains Mono', monospace`;
+                    ctx.fillStyle = tc;
+                    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+                    ctx.fillText(label, cx_, cy_);
+
+                    matCells.push({ i, j, x, y, w: cell, h: cell });
+                }
+            }
+
+            // Axis labels
+            const axfs = Math.max(8, cell * .23);
+            ctx.font = `500 ${axfs}px 'Inter', sans-serif`;
+            ctx.fillStyle = 'rgba(106,114,160,.7)';
+            ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+            for (let i = 0; i < n; i++) {
+                ctx.fillText(LABELS[i], ox - 18, oy + i * cell + cell / 2);
+                ctx.fillText(LABELS[i], ox + i * cell + cell / 2, oy - 18);
+            }
+        }
+
+        // ═══════════════════════════════════════════════════════════════════
+        // TREE DRAW
+        // ═══════════════════════════════════════════════════════════════════
+        let treeNodes = [];
+
+        function buildTree() {
+            const root = {
+                depth: 0, parent: null,
+                chosen: [], available: [...Array(n).keys()],
+                children: [], isCanonical: true, vx: 0, vy: 0
+            };
+            function expand(nd) {
+                if (nd.depth === r) { nd.combo = [...nd.chosen].sort((a, b) => a - b).join(','); return; }
+                for (const idx of nd.available) {
+                    const c = {
+                        depth: nd.depth + 1, parent: nd,
+                        chosen: [...nd.chosen, idx],
+                        available: nd.available.filter(x => x !== idx),
+                        children: [], isCanonical: false, vx: 0, vy: 0
+                    };
+                    nd.children.push(c);
+                    expand(c);
+                }
+            }
+            expand(root);
+            // Tag canonical (chosen strictly increasing)
+            function tag(nd) {
+                const ch = nd.chosen;
+                nd.isCanonical = ch.length === 0 || ch.every((v, i) => i === 0 || ch[i - 1] < v);
+                nd.children.forEach(tag);
+            }
+            tag(root);
+            // Collect
+            treeNodes = [];
+            function collect(nd) { treeNodes.push(nd); nd.children.forEach(collect); }
+            collect(root);
+            return root;
+        }
+
+        function layoutTree(root) {
+            // Virtual layout: vx in [0,1], vy = depth/r
+            function leafCount(nd) {
+                return nd.children.length === 0 ? 1 : nd.children.reduce((s, c) => s + leafCount(c), 0);
+            }
+            let li = 0;
+            const total = leafCount(root);
+            function assign(nd) {
+                nd.vy = nd.depth / r;
+                if (nd.children.length === 0) { nd.vx = (li + .5) / total; li++; return; }
+                nd.children.forEach(assign);
+                nd.vx = nd.children.reduce((s, c) => s + c.vx, 0) / nd.children.length;
+            }
+            assign(root);
+            return total;
+        }
+
+        function drawTree() {
+            const root = buildTree();
+            const totalLeaves = layoutTree(root);
+
+            const W = cv.width, H = cv.height;
+            const PAD_H = 90, PAD_T = 36, PAD_B = 68;
+            const aW = W - PAD_H * 2;
+            const aH = H - PAD_T - PAD_B;
+
+            // Map virtual → pixel
+            treeNodes.forEach(nd => {
+                nd.px = PAD_H + nd.vx * aW;
+                nd.py = PAD_T + nd.vy * aH;
+            });
+
+            // Adaptive sizes
+            const pixPerLeaf = totalLeaves > 0 ? aW / totalLeaves : aW;
+            const rn = Math.max(3, Math.min(9, pixPerLeaf * .38));
+            const showLabels = pixPerLeaf >= 16;
+            const leafFs = Math.max(7, Math.min(11, pixPerLeaf * .55));
+
+            // ─ Edges ─────────────────────────────────────────────────────
+            treeNodes.forEach(nd => {
+                nd.children.forEach(ch => {
+                    const isHov = hovNode && (hovNode === nd || hovNode === ch);
+                    const col = ch.isCanonical ? COL.ACCENT : COL.PRUNED;
+                    
+                    ctx.beginPath();
+                    ctx.moveTo(nd.px, nd.py);
+                    const my = (nd.py + ch.py) / 2;
+                    ctx.quadraticCurveTo(nd.px, my, ch.px, ch.py);
+                    
+                    ctx.strokeStyle = isHov ? col : ch.isCanonical ? col + 'aa' : col + '66';
+                    ctx.lineWidth = isHov ? 2.0 : ch.isCanonical ? 1.5 : 1.0;
+                    ctx.stroke();
+                });
+            });
+
+            // ─ Nodes ─────────────────────────────────────────────────────
+            treeNodes.forEach(nd => {
+                const isLeaf = nd.children.length === 0;
+                const isRoot = nd.parent === null;
+                const isHov = hovNode === nd;
+                const can = nd.isCanonical;
+                const baseCol = can ? (isLeaf ? COL.COMB : COL.ACCENT) : COL.PRUNED;
+
+                let fill, stroke;
+                if (isRoot) { fill = 'var(--surface2)'; stroke = 'rgba(106,114,160,.6)'; }
+                // Use slightly cleaner fills for no glow look
+                else if (isLeaf && can) { fill = COL.COMB + '33'; stroke = COL.COMB; }
+                else if (isLeaf) { fill = COL.PRUNED + '22'; stroke = COL.PRUNED; }
+                else if (can) { fill = COL.ACCENT + '22'; stroke = COL.ACCENT + 'cc'; }
+                else { fill = COL.PRUNED + '1a'; stroke = COL.PRUNED + '88'; }
+
+                const r_ = rn + (isHov ? 2 : 0);
+
+                ctx.beginPath(); ctx.arc(nd.px, nd.py, r_, 0, Math.PI * 2);
+                ctx.fillStyle = isHov ? (can ? baseCol + '66' : COL.PRUNED + '44') : fill;
+                ctx.fill();
+                ctx.strokeStyle = stroke; ctx.lineWidth = isLeaf ? 1.5 : 1.2;
+                ctx.stroke();
+
+                // Node letter
+                if (!isRoot && rn >= 5) {
+                    const letter = LABELS[nd.chosen[nd.chosen.length - 1]];
+                    ctx.font = `600 ${Math.max(6, rn - 1)}px JetBrains Mono, monospace`;
+                    ctx.fillStyle = can ? baseCol : COL.PRUNED;
+                    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+                    ctx.fillText(letter, nd.px, nd.py);
+                }
+
+                // Leaf labels
+                if (isLeaf && showLabels) {
+                    const pathLabel = nd.chosen.map(i => LABELS[i]).join('');
+                    ctx.font = `${can ? '600' : '500'} ${leafFs}px Inter, sans-serif`;
+                    // Solid bright colors for text to ensure crisp legibility without bloom
+                    ctx.fillStyle = can ? COL.COMB : COL.PRUNED;
+                    ctx.textAlign = 'center'; ctx.textBaseline = 'top';
+                    ctx.fillText(pathLabel, nd.px, nd.py + r_ + 3);
+
+                    if (!can) {
+                        // Canonical equiv
+                        if (leafFs >= 8.5) {
+                            const canon = nd.combo.split(',').map(i => LABELS[i]).join('');
+                            ctx.font = `400 ${leafFs - 1.5}px Inter, sans-serif`;
+                            ctx.fillStyle = COL.PRUNED + 'dd';
+                            ctx.fillText(`≡${canon}`, nd.px, nd.py + r_ + 3 + leafFs + 2);
+                        }
+                    }
+                }
+            });
+
+        }
+
+        // ═══════════════════════════════════════════════════════════════════
+        // THREE.JS — CUBO 3D
+        // ═══════════════════════════════════════════════════════════════════
+        let threeR = null, threeS = null, threeC = null, threeO = null;
+        let cubeObjs = [];
+        let rafId = null;
+        let ray = null, mouse3 = null, hovMesh = null;
+
+        function dims3() {
+            const c = document.getElementById('threeContainer');
+            return { W: c.offsetWidth || 800, H: c.offsetHeight || 600 };
+        }
+
+        function resizeThree() {
+            if (!threeR) return;
+            const { W, H } = dims3();
+            threeR.setSize(W, H); threeC.aspect = W / H; threeC.updateProjectionMatrix();
+        }
+
+        function initThree() {
+            const cont = document.getElementById('threeContainer');
+            if (threeR) { resizeThree(); return; }
+            const { W, H } = dims3();
+
+            threeS = new THREE.Scene();
+            threeS.background = new THREE.Color(0x0a0c10); // match --bg
+
+            threeC = new THREE.PerspectiveCamera(42, W / H, 0.1, 200);
+            threeC.position.set(n * 2, n * 1.8, n * 2.5);
+
+            threeR = new THREE.WebGLRenderer({ antialias: true, alpha: false });
+            threeR.setPixelRatio(window.devicePixelRatio);
+            threeR.setSize(W, H);
+            threeR.shadowMap.enabled = true;
+            cont.appendChild(threeR.domElement);
+
+            // Clean 3-point lighting
+            threeS.add(new THREE.AmbientLight(0xffffff, 0.42));
+            const key = new THREE.DirectionalLight(0xffffff, 0.85);
+            key.position.set(8, 14, 10); key.castShadow = true; threeS.add(key);
+            const fill = new THREE.DirectionalLight(0x3dffa0, 0.18); // green fill for combos
+            fill.position.set(-6, -3, -6); threeS.add(fill);
+            const back = new THREE.DirectionalLight(0x7c6ef5, 0.12);
+            back.position.set(4, -8, 3); threeS.add(back);
+
+            threeO = new THREE.OrbitControls(threeC, threeR.domElement);
+            threeO.enableDamping = true; threeO.dampingFactor = 0.07;
+            threeO.minDistance = 1; threeO.maxDistance = 100;
+
+            ray = new THREE.Raycaster();
+            mouse3 = new THREE.Vector2();
+            cont.addEventListener('mousemove', cubeHover);
+
+            rafLoop();
+            requestAnimationFrame(resizeThree);
+        }
+
+        function rafLoop() {
+            if (rafId) cancelAnimationFrame(rafId);
+            function frame() {
+                rafId = requestAnimationFrame(frame);
+                threeO.update();
+                const t = explodeAmt;
+                cubeObjs.forEach(o => {
+                    o.mesh.position.lerpVectors(o.orig, o.exploded, t);
+                    if (o.edges) o.edges.position.copy(o.mesh.position);
+                });
+                threeR.render(threeS, threeC);
+            }
+            frame();
+        }
+
+        function setCubeFilter(f) {
+            cubeFilter = f;
+            ['btnAll', 'btnPerm', 'btnComb'].forEach(id => document.getElementById(id).classList.remove('active'));
+            document.getElementById({ all: 'btnAll', perm: 'btnPerm', comb: 'btnComb' }[f]).classList.add('active');
+            buildCubeScene();
+        }
+        document.getElementById('explodeSlider').addEventListener('input', e => { explodeAmt = +e.target.value / 100; });
+
+        function buildCubeScene() {
+            if (!threeR) { initThree(); requestAnimationFrame(buildCubeScene); return; }
+            resizeThree();
+
+            // Full scene wipe
+            cubeObjs.forEach(o => { threeS.remove(o.mesh); if (o.edges) threeS.remove(o.edges); });
+            threeS.children.filter(c => c.userData.grid).forEach(c => threeS.remove(c));
+            cubeObjs = []; hovMesh = null;
+
+            const CUBE = 0.74, SPC = 1.1;
+            const off = -((n - 1) * SPC) / 2;
+
+            // Grid outline
+            const gl = new THREE.LineSegments(
+                new THREE.EdgesGeometry(new THREE.BoxGeometry(n * SPC - .1, n * SPC - .1, n * SPC - .1)),
+                new THREE.LineBasicMaterial({ color: 0x252d42, transparent: true, opacity: .22 }));
+            gl.userData.grid = true; threeS.add(gl);
+
+            for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) for (let k = 0; k < n; k++) {
+                const hasDup = (i === j) || (i === k) || (j === k);
+                const isOrd = i < j && j < k;
+                const isPerm = !hasDup && !isOrd;
+
+                let show = false;
+                if (cubeFilter === 'comb') show = isOrd;
+                else if (cubeFilter === 'perm') show = !hasDup;
+                else show = true;
+                if (!show) continue;
+
+                const px = off + i * SPC, py = off + j * SPC, pz = off + k * SPC;
+
+                let mc, mo, ec, eo, em = null;
+                if (hasDup) {
+                    mc = 0xf55e5e; mo = 0.38; ec = 0xff2222; eo = 0.65;
+                } else if (isOrd) {
+                    mc = 0x3dffa0; mo = 0.90; ec = 0x3dffa0; eo = 0.45; em = new THREE.Color(0x052018);
+                } else {
+                    mc = 0x4fc4cf; mo = 0.04; ec = 0x4fc4cf; eo = 0.40;
+                }
+
+                const sz = hasDup ? CUBE * .85 : CUBE;
+                const geo = new THREE.BoxGeometry(sz, sz, sz);
+                const mat = new THREE.MeshPhongMaterial({
+                    color: new THREE.Color(mc), transparent: true, opacity: mo,
+                    shininess: isOrd ? 120 : 25, specular: isOrd ? new THREE.Color(0xaaffcc) : new THREE.Color(0x111111),
+                });
+                if (em) mat.emissive = em;
+                const mesh = new THREE.Mesh(geo, mat);
+                mesh.position.set(px, py, pz);
+                mesh.userData = { i, j, k, type: hasDup ? 'diag' : isOrd ? 'comb' : 'perm' };
+                threeS.add(mesh);
+
+                const edges = new THREE.LineSegments(
+                    new THREE.EdgesGeometry(geo),
+                    new THREE.LineBasicMaterial({ color: new THREE.Color(ec), transparent: true, opacity: eo }));
+                edges.position.set(px, py, pz);
+                threeS.add(edges);
+
+                const orig = new THREE.Vector3(px, py, pz);
+                const len = orig.length();
+                const expl = len > 0 ? orig.clone().normalize().multiplyScalar(len + n * .65)
+                    : orig.clone();
+
+                cubeObjs.push({ mesh, edges, orig: orig.clone(), exploded: expl });
+            }
+
+            threeC.position.set(n * 2, n * 1.8, n * 2.5);
+            threeO.target.set(0, 0, 0);
+        }
+
+        function cubeHover(e) {
+            if (!threeR) return;
+            const rect = threeR.domElement.getBoundingClientRect();
+            mouse3.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
+            mouse3.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
+            ray.setFromCamera(mouse3, threeC);
+
+            if (hovMesh) hovMesh.material.emissive?.set(0x000000);
+            const hits = ray.intersectObjects(cubeObjs.map(o => o.mesh));
+            if (hits.length > 0) {
+                const h = hits[0].object;
+                h.material.emissive?.set(0x1a1a3a);
+                hovMesh = h;
+                const { i, j, k, type } = h.userData;
+                const msgs = {
+                    comb: `✅ Combinación válida\n{${LABELS[i]}, ${LABELS[j]}, ${LABELS[k]}}\ni<j<k ✓`,
+                    diag: `❌ Diagonal prohibida\n(${LABELS[i]},${LABELS[j]},${LABELS[k]})\nÍndice repetido — no existe\nen combinatoria sin repetición`,
+                    perm: `🔄 Configuración redundante\n(${LABELS[i]},${LABELS[j]},${LABELS[k]})\n≡ Combinación {${[i, j, k].sort((a, b) => a - b).map(x => LABELS[x]).join(', ')}}\nEliminada al ÷ r!=${fact(3)}`
+                };
+                showTip(e.clientX, e.clientY, msgs[type]);
+            } else {
+                hovMesh = null; hideTip();
+            }
+        }
+
+        // ═══════════════════════════════════════════════════════════════════
+        // CANVAS 2D INTERACTIONS
+        // ═══════════════════════════════════════════════════════════════════
+        cv.addEventListener('mousemove', e => {
+            if (mode === 'cube') return;
+            const rect = cv.getBoundingClientRect();
+            const mx = e.clientX - rect.left, my = e.clientY - rect.top;
+
+            if (mode === 'matrix') {
+                let found = null;
+                for (const c of matCells) {
+                    if (mx >= c.x && mx < c.x + c.w && my >= c.y && my < c.y + c.h) { found = [c.i, c.j]; break; }
+                }
+                if (JSON.stringify(found) !== JSON.stringify(hovCell)) {
+                    hovCell = found; cleanupCanvas(); drawMatrix();
+                }
+                if (found) {
+                    const [i, j] = found;
+                    const msgs = {
+                        diag: `❌ ${LABELS[i]}${LABELS[j]}\nDiagonal prohibida\nÍndice repetido — inválido`,
+                        upper: `✅ {${LABELS[i]}, ${LABELS[j]}}\nCombinación válida (1 de ${C(n, 2)})\ni<j: ${i}<${j} ✓`,
+                        lower: `🔄 ${LABELS[i]}${LABELS[j]} ≡ ${LABELS[j]}${LABELS[i]}\nConfiguración redundante\nEliminada al ÷ 2!`
+                    };
+                    const k = i === j ? 'diag' : i < j ? 'upper' : 'lower';
+                    showTip(e.clientX, e.clientY, msgs[k]);
+                } else hideTip();
+
+            } else {
+                let found = null, md = 16;
+                for (const nd of treeNodes) {
+                    const d = Math.hypot(mx - nd.px, my - nd.py);
+                    if (d < md) { md = d; found = nd; }
+                }
+                if (found !== hovNode) { hovNode = found; cleanupCanvas(); drawTree(); }
+                if (found) {
+                    const isLeaf = found.children.length === 0, isRoot = found.parent === null;
+                    const path = found.chosen.map(i => LABELS[i]).join('→');
+                    const can = found.isCanonical;
+                    const msg = isRoot ? 'Inicio (ningún elemento elegido)'
+                        : isLeaf && can ? `✅ Camino canónico\n${path}\nCombinación: {${found.combo.split(',').map(i => LABELS[i]).join(', ')}}`
+                            : isLeaf ? `🔄 Camino podado\n${path}\n≡ {${found.combo.split(',').map(i => LABELS[i]).join(', ')}}\nEliminado al ÷ r!=${fact(r)}`
+                                : can ? `Camino: ${path || '∅'}\nEn orden creciente ✓`
+                                    : `Camino: ${path}\n⚠ Fuera de orden → poda`;
+                    showTip(e.clientX, e.clientY, msg);
+                } else hideTip();
+            }
+        });
+
+        cv.addEventListener('mouseleave', () => {
+            hovCell = null; hovNode = null; hideTip(); cleanupCanvas();
+            if (mode === 'matrix') drawMatrix(); else if (mode === 'tree') drawTree();
+        });
+
+        function showTip(cx, cy, text) {
+            tip.innerHTML = text.split('\n').map(l => `<div>${l}</div>`).join('');
+            const ar = document.querySelector('.canvas-area').getBoundingClientRect();
+            let lx = cx - ar.left + 14, ty = cy - ar.top + 14;
+            if (lx + 260 > ar.width) lx = cx - ar.left - 270;
+            if (ty + 120 > ar.height) ty = cy - ar.top - 130;
+            tip.style.left = lx + 'px'; tip.style.top = ty + 'px';
+            tip.classList.add('vis');
+        }
+        function hideTip() { tip.classList.remove('vis'); }
+        function hideTooltip() { hideTip(); }
+
+        // ═══════════════════════════════════════════════════════════════════
+        // SLIDERS
+        // ═══════════════════════════════════════════════════════════════════
+        document.getElementById('nSlider').addEventListener('input', e => {
+            const newN = +e.target.value, prevN = n; n = newN;
+            // Restore r=3 if cube intended and n grew back
+            if (newN > prevN && lastMode === 'cube' && newN >= 3 && r < 3) {
+                r = 3; document.getElementById('rSlider').value = 3;
+            } else if (r > n) {
+                r = n; document.getElementById('rSlider').value = r;
+            }
+            updateUI();
+        });
+        document.getElementById('rSlider').addEventListener('input', e => {
+            r = +e.target.value;
+            if (r !== 3 && r !== 2) lastMode = 'tree';
+            updateUI();
+        });
+
+        // ═══════════════════════════════════════════════════════════════════
+        // UTILS
+        // ═══════════════════════════════════════════════════════════════════
+        function rrect(x, y, w, h, rad) {
+            ctx.beginPath();
+            ctx.moveTo(x + rad, y); ctx.lineTo(x + w - rad, y); ctx.arcTo(x + w, y, x + w, y + rad, rad);
+            ctx.lineTo(x + w, y + h - rad); ctx.arcTo(x + w, y + h, x + w - rad, y + h, rad);
+            ctx.lineTo(x + rad, y + h); ctx.arcTo(x, y + h, x, y + h - rad, rad);
+            ctx.lineTo(x, y + rad); ctx.arcTo(x, y, x + rad, y, rad); ctx.closePath();
+        }
+
+        // ═══════════════════════════════════════════════════════════════════
+        // RESIZE AND ZEN MODE
+        // ═══════════════════════════════════════════════════════════════════
+        function toggleZen() {
+            const app = document.querySelector('.app');
+            app.classList.toggle('zen-mode');
+        }
+
+        const resizeObserver = new ResizeObserver(() => {
+            sizeCanvas();
+            if (mode === 'cube') resizeThree();
+            else render();
+        });
+        resizeObserver.observe(document.querySelector('.canvas-area'));
+
+        // ═══════════════════════════════════════════════════════════════════
+        // INIT
+        // ═══════════════════════════════════════════════════════════════════
+        sizeCanvas();
+        updateUI();
+    </script>
+</body>
+
+</html>
